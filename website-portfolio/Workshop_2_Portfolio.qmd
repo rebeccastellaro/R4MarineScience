@@ -1,0 +1,77 @@
+---
+title: "Workshop 2 - Data Visualisation (Portfolio Highlights)"
+author: "Rebecca Castellaro"
+format: html
+editor: visual
+---
+
+## Overview
+
+This module covers `ggplot2`'s "grammar of graphics" : building plots layer by layer through data, aesthetics, geoms, facets, and statistical transformations.
+
+Below are the highlights from my full workshop.
+
+```{r}
+library(tidyverse)
+```
+
+## The basic template
+
+Every ggplot follows the same pattern: data, then a geom layer describing how to draw it, with aesthetic mappings tying variables to visual properties.
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy))
+```
+
+There's a clear negative relationship: bigger engines (`displ`) mean worse fuel economy (`hwy`).
+
+## Mapping a third variable with colour
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, colour = class))
+```
+
+## Facets — splitting into panels
+
+`facet_wrap()` breaks one plot into a grid of small multiples by a categorical variable, making it easy to compare subsets side by side.
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy)) +
+  facet_wrap(~class, nrow = 2)
+```
+
+## Layering geoms and global mappings
+
+Combining raw points with a fitted trend line, coloured by drivetrain — and using a global mapping in `ggplot()` so it applies to every layer without repeating code.
+
+```{r}
+ggplot(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_point(mapping = aes(color = class)) +
+  geom_smooth()
+```
+
+## Working with a larger dataset: diamonds
+
+Switching to the `diamonds` dataset (\~54,000 rows) to explore stats and position adjustments. `fill` colours bars by a second categorical variable, and `position = "dodge"` places groups side by side for direct comparison.
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = clarity), position = "dodge")
+```
+
+`position = "fill"` rescales every bar to the same height, useful for comparing proportions rather than raw counts.
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = clarity), position = "fill")
+```
+
+## Key takeaways
+
+-   Every ggplot follows `ggplot(data) + geom_function(aes(mappings))`.
+-   Aesthetics (colour, size, shape) map variables to visual properties automatically, complete with a legend.
+-   Global mappings (set in `ggplot()`) avoid repeating code across multiple layers.
+-   The `position` argument controls how overlapping elements are arranged — stacked, filled, or dodged.
