@@ -1,0 +1,115 @@
+---
+title: "Workshop 4 - The Developer's Toolbox & AI (Portfolio Highlights)"
+author: "Rebecca Castellaro"
+format: html
+editor: visual
+---
+
+## Overview
+
+This module covered AI-assisted coding (GitHub Copilot, chattr), conditional logic, iteration with `purrr`, and writing custom functions. Below are the highlights.
+
+```{r}
+library(tidyverse)
+library(palmerpenguins)
+library(purrr)
+```
+
+## AI-assisted visualisation: palmerpenguins
+
+Using inline comments to prompt GitHub Copilot for ggplot2 code - body mass vs flipper length by species, with a fitted regression line per species to compare trends.
+
+```{r}
+ggplot(data = penguins, mapping = aes(x = flipper_length_mm, y = body_mass_g, color = species)) +
+  geom_point(size = 2, alpha = 0.7, na.rm = TRUE) +
+  geom_smooth(method = "lm", se = TRUE, na.rm = TRUE) +
+  theme_minimal() +
+  labs(
+    title = "Body Mass vs Flipper Length by Species",
+    x = "Flipper Length (mm)",
+    y = "Body Mass (g)",
+    color = "Species"
+  )
+```
+
+## Vectorised conditional logic
+
+`case_when()` classifies each row against multiple thresholds in one clean, readable statemen, here classifying monitoring stations by salinity level.
+
+```{r}
+marine_stations <- tibble(
+  salinity = c(35, 28, 32, 12)
+)
+
+marine_stations <- marine_stations %>%
+  mutate(environment_type = case_when(
+    salinity < 15                   ~ "Estuarine",
+    salinity >= 15 & salinity <= 30 ~ "Brackish",
+    salinity > 30                   ~ "Marine",
+    TRUE                             ~ "Unclassified"
+  ))
+marine_stations
+```
+
+## Functional iteration: purrr vs for-loops
+
+`purrr::map_dbl()` replaces manual for-loops (which need an empty container and an index variable) with a single line that guarantees numeric output.
+
+```{r}
+fish_counts <- list(
+  site_a = c(12, 15, 9, 20),
+  site_b = c(5, 8, 6, 7),
+  site_c = c(30, 28, 35, 32)
+)
+
+fish_means_map <- map_dbl(fish_counts, mean)
+fish_means_map
+```
+
+## Custom functions with built-in validation
+
+Writing a reusable function that checks its inputs are valid before running, using `stop()` to fail clearly rather than silently producing wrong results.
+
+```{r}
+convert_temp_c_to_f <- function(celsius) {
+  if (celsius < -273.15) {
+    stop("Temperature cannot be below absolute zero (-273.15 C).")
+  }
+  fahrenheit <- (celsius * 9 / 5) + 32
+  return(fahrenheit)
+}
+
+convert_temp_c_to_f(25)
+```
+
+## A more complete data-cleaning pipeline
+
+Combining everything from this workshop into one function: checking a column exists, filtering missing values, and classifying rows against a threshold.
+
+```{r}
+clean_and_classify_survey <- function(data, column_name, threshold) {
+  
+  if (!column_name %in% names(data)) {
+    stop(paste0("Column '", column_name, "' not found in the supplied data frame."))
+  }
+  
+  cleaned_data <- data %>%
+    filter(!is.na(.data[[column_name]])) %>%
+    mutate(classification = if_else(.data[[column_name]] >= threshold, "Above Threshold", "Below Threshold"))
+  
+  return(cleaned_data)
+}
+
+mock_survey <- tibble(
+  site = c("Site_1", "Site_2", "Site_3", "Site_4"),
+  count = c(45, NA, 12, 78)
+)
+
+clean_and_classify_survey(mock_survey, "count", threshold = 40)
+```
+
+## Key takeaways
+
+-   `dplyr::case_when()` vectorises multi-branch conditional logic across a whole column in one readable statement.
+-   `purrr::map_*()` functions replace manual for-loops for cleaner, type-safe iteration.
+-   Custom functions with built-in validation (`stop()`) catch bad input early rather than letting errors propagate silently downstream.
