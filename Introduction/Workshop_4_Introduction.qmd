@@ -1,0 +1,309 @@
+---
+title: "Workshop 4 - The Developer's Toolbox & AI"
+author: "Rebecca Castellaro"
+format: html
+editor: visual
+---
+
+## Setting up AI co-pilots
+
+This workshop introduced two AI-assisted coding tools that plug directly into RStudio:
+
+-   **GitHub Copilot**: an inline autocomplete engine. You write a comment describing what you want, and it predicts the code to generate it.
+-   **chattr**: a conversational assistant embedded in RStudio that can read your active environment and help troubleshoot.
+
+Both are configured through RStudio's settings/console rather than through code in a script, so there's nothing to render here, but the idea is that from this point on, I can use inline comments to prompt Copilot for boilerplate code (like the `palmerpenguins` plots below) instead of writing everything from memory.
+
+## AI-Driven Data Visualisation Challenge (palmerpenguins)
+
+Using the `palmerpenguins` dataset — real biological/environmental data from a US National Science Foundation research station in the Palmer Archipelago, Antarctica — to practice prompting Copilot-style comments into working ggplot2 code.
+
+```{r}
+library(tidyverse)
+library(palmerpenguins)
+```
+
+**Multi-variable scatter plot:** bill length vs bill depth, coloured by species. This is a nice example of how morphological measurements can separate species visually even before running any formal statistics.
+
+```{r}
+ggplot(data = penguins, mapping = aes(x = bill_length_mm, y = bill_depth_mm, color = species)) +
+  geom_point(size = 3, na.rm = TRUE) +
+  theme_minimal() +
+  labs(
+    title = "Bill Length vs Bill Depth by Species",
+    x = "Bill Length (mm)",
+    y = "Bill Depth (mm)",
+    color = "Species"
+  )
+```
+
+**Option A — Distribution check:** boxplot of flipper length by species, faceted by island, with a custom colour palette (`scale_fill_manual`). Faceting by island lets me see whether the species/flipper-length relationship holds consistently across different islands, rather than being driven by one location.
+
+```{r}
+ggplot(data = penguins, mapping = aes(x = species, y = flipper_length_mm, fill = species)) +
+  geom_boxplot(na.rm = TRUE) +
+  facet_wrap(~island) +
+  scale_fill_manual(values = c("Adelie" = "#E69F00", "Chinstrap" = "#56B4E9", "Gentoo" = "#009E73")) +
+  theme_minimal() +
+  labs(
+    title = "Flipper Length by Species, Faceted by Island",
+    x = "Species",
+    y = "Flipper Length (mm)"
+  )
+```
+
+**Option B — Biomass correlation:** body mass vs flipper length, with a linear regression trend line fitted separately per species using `geom_smooth(method = "lm")`. This shows whether the mass/flipper-length relationship is roughly the same shape across species or diverges.
+
+```{r}
+ggplot(data = penguins, mapping = aes(x = flipper_length_mm, y = body_mass_g, color = species)) +
+  geom_point(size = 2, alpha = 0.7, na.rm = TRUE) +
+  geom_smooth(method = "lm", se = TRUE, na.rm = TRUE) +
+  theme_minimal() +
+  labs(
+    title = "Body Mass vs Flipper Length by Species",
+    x = "Flipper Length (mm)",
+    y = "Body Mass (g)",
+    color = "Species"
+  )
+```
+
+I chose Option B because I wanted to see whether the mass/flipper-length trend was consistent across all three species or whether one species behaved differently, the separate trend lines make that easy to compare at a glance.
+
+## Conditional Logic
+
+### Base R: if / else
+
+Base R's `if`/`else` only evaluates a *single* value at a time and it can't be used directly on a whole column/vector of data.
+
+```{r}
+sst <- 30.2
+
+if (sst > 29.5) {
+  print("Warning: Marine heatwave threshold exceeded!")
+} else {
+  print("SST remains within baseline parameters.")
+}
+```
+
+### Vectorised conditionals with dplyr
+
+`if_else(condition, true_output, false_output)` evaluates a whole column at once, row by row. This is what I'd actually use on real survey data rather than a single value.
+
+```{r}
+coral_monitoring <- tibble(
+  site = c("Site_A", "Site_B", "Site_C"),
+  depth_m = c(12, 35, 8)
+)
+
+coral_monitoring <- coral_monitoring %>%
+  mutate(zone = if_else(depth_m > 30, "Deep Reef", "Shallow Reef"))
+coral_monitoring
+```
+
+`mutate()` adds a new column to the tibble without removing the existing ones. The `%>%` (pipe) operator takes whatever's on its left and feeds it in as the first argument of the function on its right so `coral_monitoring %>% mutate(...)` reads as "take coral_monitoring, then mutate it."
+
+`case_when()` handles more than two possible outcomes cleanly, using `~` to pair each condition with its resulting label which is much more readable than nesting multiple `if_else()` calls inside each other.
+
+```{r}
+coral_monitoring <- coral_monitoring %>%
+  mutate(reef_category = case_when(
+    depth_m < 10  ~ "Lagoon / Flats",
+    depth_m <= 30 ~ "Crest / Slope",
+    depth_m > 30  ~ "Mesophotic / Deep",
+    TRUE          ~ "Unclassified"
+  ))
+coral_monitoring
+```
+
+### Task: Environmental Stress Classification
+
+Building a small tibble of salinity readings and classifying each station as Estuarine, Brackish, or Marine based on salinity thresholds.
+
+```{r}
+marine_stations <- tibble(
+  salinity = c(35, 28, 32, 12)
+)
+
+marine_stations <- marine_stations %>%
+  mutate(environment_type = case_when(
+    salinity < 15                   ~ "Estuarine",
+    salinity >= 15 & salinity <= 30 ~ "Brackish",
+    salinity > 30                   ~ "Marine",
+    TRUE                             ~ "Unclassified"
+  ))
+marine_stations
+```
+
+## Automation — Iterating Efficiently
+
+### Base R: for-loops
+
+A for-loop repeats a block of code once per item in a sequence.
+
+```{r}
+for (year in 2020:2024) {
+  print(paste("Processing climate data for year:", year))
+}
+```
+
+```{r}
+transect_lengths <- c(50, 100, 25, 75)
+
+for (i in seq_along(transect_lengths)) {
+  print(paste("Transect number", i, "measures", transect_lengths[i], "metres."))
+}
+```
+
+### Tidyverse alternative: purrr
+
+For-loops require manually setting up an empty "container" to hold results and tracking an index variable: `purrr`'s `map_*()` functions handle both automatically and guarantee the output type matches what you ask for (`map_dbl()` returns numbers, `map_chr()` returns text, etc).
+
+For-loop version of calculating square roots of site areas:
+
+```{r}
+site_areas <- c(144, 400, 625)
+
+results <- numeric(length(site_areas))
+for (i in seq_along(site_areas)) {
+  results[i] <- sqrt(site_areas[i])
+}
+results
+```
+
+purrr equivalent: same result, far less setup code:
+
+```{r}
+library(purrr)
+mapped_results <- map_dbl(site_areas, sqrt)
+mapped_results
+```
+
+Iterating over grouped data: splitting `iris` by species and getting a `summary()` for each group in one line:
+
+```{r}
+iris %>%
+  split(.$Species) %>%
+  map(~ summary(.x))
+```
+
+### Task: for-loop vs map_dbl for fish count means
+
+Comparing both approaches side by side on the same data, a list of fish count vectors from three sites, and calculating the mean count at each.
+
+```{r}
+fish_counts <- list(
+  site_a = c(12, 15, 9, 20),
+  site_b = c(5, 8, 6, 7),
+  site_c = c(30, 28, 35, 32)
+)
+
+# for-loop version
+fish_means_loop <- numeric(length(fish_counts))
+names(fish_means_loop) <- names(fish_counts)
+for (i in seq_along(fish_counts)) {
+  fish_means_loop[i] <- mean(fish_counts[[i]])
+}
+fish_means_loop
+```
+
+```{r}
+# purrr version - same result, one line
+fish_means_map <- map_dbl(fish_counts, mean)
+fish_means_map
+```
+
+Both give identical results. The purrr version is shorter and doesn't need an empty container or manual indexing and that's the main advantage once you're comfortable with the syntax.
+
+## Writing Custom Functions
+
+A function packages up logic into something reusable: give it a name, define its arguments (inputs), and write the body (what it actually does) inside curly braces.
+
+```{r}
+calculate_coral_mortality <- function(initial_count, surviving_count) {
+  
+  # Safety check using our conditional logic tools
+  if (initial_count <= 0) {
+    stop("Initial count must be greater than zero.")
+  }
+  
+  mortality_rate <- (initial_count - surviving_count) / initial_count
+  return(mortality_rate)
+}
+
+calculate_coral_mortality(initial_count = 120, surviving_count = 84)
+```
+
+### Student Exercise: convert_temp_c_to_f
+
+Custom function to convert Celsius to Fahrenheit, with a safety check that stops execution if the input is physically impossible (below absolute zero).
+
+```{r}
+convert_temp_c_to_f <- function(celsius) {
+  if (celsius < -273.15) {
+    stop("Temperature cannot be below absolute zero (-273.15 C).")
+  }
+  fahrenheit <- (celsius * 9 / 5) + 32
+  return(fahrenheit)
+}
+```
+
+Testing with a valid temperature:
+
+```{r}
+convert_temp_c_to_f(25)
+```
+
+Testing the error handling with an invalid (impossible) temperature — this is commented out because `stop()` halts the whole render if left active, but running it manually in the console confirms the error message fires correctly:
+
+```{r}
+# convert_temp_c_to_f(-300)
+# Error: Temperature cannot be below absolute zero (-273.15 C).
+```
+
+## Advanced Extension Challenges
+
+### Challenge 1: map2_dbl for paired vectors
+
+`map2_dbl()` iterates across *two* vectors simultaneously (instead of one), applying a function that uses both. Here scaling raw survey counts by species-specific scaling factors, matched by position.
+
+```{r}
+counts <- c(15, 24, 8, 42)
+factors <- c(1.2, 0.8, 2.5, 1.1)
+
+scaled_abundance <- map2_dbl(counts, factors, ~ .x * .y)
+scaled_abundance
+```
+
+### Challenge 2: clean_and_classify_survey()
+
+A more robust custom function that: checks a column exists before using it (failing gracefully with a clear error if not), filters out missing values, and classifies rows against a threshold combining everything from this workshop (functions, conditionals, dplyr) into one reusable pipeline.
+
+```{r}
+clean_and_classify_survey <- function(data, column_name, threshold) {
+  
+  if (!column_name %in% names(data)) {
+    stop(paste0("Column '", column_name, "' not found in the supplied data frame."))
+  }
+  
+  cleaned_data <- data %>%
+    filter(!is.na(.data[[column_name]])) %>%
+    mutate(classification = if_else(.data[[column_name]] >= threshold, "Above Threshold", "Below Threshold"))
+  
+  return(cleaned_data)
+}
+```
+
+Testing with a mock tibble that includes a missing value, to confirm the function handles it without crashing:
+
+```{r}
+mock_survey <- tibble(
+  site = c("Site_1", "Site_2", "Site_3", "Site_4"),
+  count = c(45, NA, 12, 78)
+)
+
+clean_and_classify_survey(mock_survey, "count", threshold = 40)
+```
+
+Site_2 correctly dropped out (it had a missing count value), and the remaining three sites were classified against the threshold of 40.
+
+## 

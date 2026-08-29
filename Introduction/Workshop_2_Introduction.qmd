@@ -1,0 +1,347 @@
+---
+title: "Workshop 2 - Introduction - Data Visualisation"
+author: "Rebecca Castellaro"
+format: html
+editor: visual
+---
+
+## Loading and inspecting the data
+
+Before making any plots, I need to load the `tidyverse` (which includes `ggplot2`, the main package we're using this workshop for data visualisation).
+
+```{r}
+library(tidyverse)
+```
+
+Here I'm just looking at the built-in `mpg` dataset that comes with `ggplot2`. It has 234 rows and variables like `displ` (engine size in litres) and `hwy` (fuel efficiency in miles per gallon). Using a built-in dataset means I don't have to worry about importing or cleaning data yet — the point of this workshop is just to learn the `ggplot2` syntax itself.
+
+```{r}
+mpg
+```
+
+## 2.17 First ggplot
+
+This is my very first plot. `ggplot()` sets up the plot and takes the data as its first argument. `geom_point()` is the "geom" (geometric object) that actually draws something — in this case, points, making a scatter plot. Inside `geom_point()`, `mapping = aes(...)` tells ggplot which variables go on which axis.
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy))
+```
+
+There's a clear negative relationship here: bigger engines (`displ`) generally mean worse fuel economy (`hwy`). Makes sense because bigger engines burn more fuel.
+
+## 2.18.1 Empty ggplot vs ggplot with data
+
+Just testing what happens with less info. `ggplot()` alone creates nothing (no coordinate system yet, since there's no data). Adding `data = mpg` creates an empty coordinate system based on that data, but still no points, because I haven't added a geom layer yet.
+
+```{r}
+ggplot()
+```
+
+```{r}
+ggplot(data = mpg)
+```
+
+## 2.18.2 Aesthetic mappings
+
+An "aesthetic" is a visual property of the plotted objects: colour, size, shape, transparency (alpha), etc. Mapping a variable to an aesthetic means ggplot automatically assigns a different visual value to each unique value in that variable, and adds a legend for it.
+
+Colour by class: each car class gets its own colour automatically:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, colour = class))
+```
+
+Size by class: ggplot actually warns against this because `class` is a discrete (categorical) variable and size implies an ordered/continuous scale, so it's a bit misleading:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, size = class))
+```
+
+Alpha (transparency) by class: same idea, transparency level varies by class. Also not a great choice for a discrete variable, but useful to know it exists (alpha is more commonly used to fix overplotting, e.g. setting it to a single fixed value like 0.3):
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, alpha = class))
+```
+
+Shape by class: note ggplot2 only has 6 default shapes, so if there are more than 6 categories some points won't get plotted (a warning will show up):
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, shape = class))
+```
+
+Manually setting colour: this is different from mapping. Because `color = "blue"` is written *outside* `aes()`, it just makes every point blue rather than encoding any data:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy), color = "blue")
+```
+
+Question from the workbook: what happens if you map an aesthetic to something other than a variable name, like `aes(colour = displ < 5)`? Answer: ggplot evaluates the logical expression for every row and colours points by whether the condition is TRUE or FALSE so it effectively creates a two-level categorical variable on the fly:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy, colour = displ < 5))
+```
+
+## 2.19 Troubleshooting: '+' placement
+
+Common beginner error, the `+` linking ggplot layers has to go at the **end** of a line, not the start of the next one, otherwise R thinks the expression is finished and throws an error.
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy))
+```
+
+## 2.20 Facets
+
+Facets split one plot into multiple small panels based on a categorical variable, which is really useful for comparing subsets of data side by side instead of cramming everything into one plot.
+
+`facet_wrap()` splits by a single variable (note the `~` before the variable name, it's a formula, similar syntax to linear models):
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy)) +
+  facet_wrap(~class, nrow = 2)
+```
+
+`facet_grid()` splits by two variables at once, one on rows and one on columns:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy)) +
+  facet_grid(drv ~ cyl)
+```
+
+Using a `.` means don't facet on that dimension, here only faceting by columns (`cyl`), not rows:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy)) +
+  facet_grid(. ~ cyl)
+```
+
+## 2.21 Fitting simple lines
+
+So far every plot has used `geom_point()`. Different geoms let you represent the same data in different ways.
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy))
+```
+
+`geom_smooth()` fits a smoothed trend line through the data instead of showing raw points. Good for showing the overall pattern/relationship rather than every individual observation:
+
+```{r}
+ggplot(data = mpg) +
+  geom_smooth(mapping = aes(x = displ, y = hwy))
+```
+
+Commenting out one geom line with `#` is a handy way to quickly toggle between different plot versions without deleting code, useful while experimenting:
+
+```{r}
+ggplot(data = mpg) +
+  # geom_point(mapping = aes(x = displ, y = hwy)) # points horrible
+  geom_smooth(mapping = aes(x = displ, y = hwy))
+```
+
+`linetype` splits the smooth line by a categorical variable (here `drv` = drivetrain: front-wheel, rear-wheel, 4wd), drawing a separate line style for each group:
+
+```{r}
+ggplot(data = mpg) +
+  geom_smooth(mapping = aes(x = displ, y = hwy, linetype = drv))
+```
+
+`group` does something similar (draws separate lines per group) but without adding a legend or changing the line's appearance:
+
+```{r}
+ggplot(data = mpg) +
+  geom_smooth(mapping = aes(x = displ, y = hwy, group = drv))
+```
+
+`color = drv` draws separate coloured lines per drivetrain, and `show.legend = FALSE` hides the legend that would normally appear:
+
+```{r}
+ggplot(data = mpg) +
+  geom_smooth(
+    mapping = aes(x = displ, y = hwy, color = drv),
+    show.legend = FALSE
+  )
+```
+
+You can layer multiple geoms on the same plot just by adding them together, here showing both the raw points and a smoothed trend line over the top:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy)) +
+  geom_smooth(mapping = aes(x = displ, y = hwy))
+```
+
+Notice `mapping = aes(x = displ, y = hwy)` was duplicated in both geoms above. Putting the mapping inside `ggplot()` instead makes it "global" so applied automatically to every geom layer, which avoids repeating code and makes it much easier to change the x/y variables later (only one place to edit):
+
+```{r}
+ggplot(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_point() +
+  geom_smooth()
+```
+
+You can still add *local* mappings inside a specific geom on top of the global one, here only the points are coloured by class, the smooth line stays a single line:
+
+```{r}
+ggplot(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_point(mapping = aes(color = class)) +
+  geom_smooth()
+```
+
+You can even give a single layer different data from the rest of the plot, here `filter()` is used to fit the smooth line using only "subcompact" cars, while the points still show the full dataset:
+
+```{r}
+ggplot(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_point(mapping = aes(color = class)) +
+  geom_smooth(data = filter(mpg, class == "subcompact"), se = FALSE)
+```
+
+**Exercise check:** do these two produce the same plot? Yes, they're identical. The first uses global data/mapping (set once in `ggplot()`), the second passes the same data/mapping into each geom individually. Same result, different amounts of repeated code.
+
+```{r}
+ggplot(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_point() +
+  geom_smooth()
+```
+
+```{r}
+ggplot() +
+  geom_point(data = mpg, mapping = aes(x = displ, y = hwy)) +
+  geom_smooth(data = mpg, mapping = aes(x = displ, y = hwy))
+```
+
+## 2.22 Transformations and Stats
+
+Switching to the `diamonds` dataset (\~54,000 rows) to learn about "stats", calculations ggplot performs behind the scenes before plotting, rather than plotting raw values directly.
+
+`geom_bar()` automatically counts how many diamonds fall into each `cut` category, the y-axis (`count`) isn't even a column in the original data, it's calculated by the default stat:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut))
+```
+
+This produces the exact same plot. `stat_count()` is the stat that `geom_bar()` uses by default, so calling it directly gives an identical result. Every geom has a default stat and vice versa:
+
+```{r}
+ggplot(data = diamonds) +
+  stat_count(mapping = aes(x = cut))
+```
+
+Making a small tibble by hand with `tribble()` (row-by-row, easier to read than `data.frame()` for typing out small tables manually) so I can practice overriding the default stat:
+
+```{r}
+demo <- tribble(
+  ~cut,        ~freq,
+  "Fair",       1610,
+  "Good",       4906,
+  "Very Good",  12082,
+  "Premium",    13791,
+  "Ideal",      21551
+)
+demo
+```
+
+Since `demo` already has pre-calculated frequencies (rather than raw rows to count), I need `stat = "identity"` to tell ggplot to just plot the raw `freq` values as-is, instead of trying to count rows again:
+
+```{r}
+ggplot(data = demo) +
+  geom_bar(mapping = aes(x = cut, y = freq), stat = "identity")
+```
+
+Overriding the default *mapping* (not the stat), instead of showing raw counts, this shows each cut as a proportion of the total. Note: the workbook uses `stat(prop)`, but that's deprecated in newer ggplot2, so I used `after_stat(prop)` instead, which is the current syntax:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, y = after_stat(prop), group = 1))
+```
+
+`stat_summary()` shows more detail about the underlying distribution than a single bar, here plotting the min, max, and median `depth` for each `cut` category, which is useful for being transparent about the spread/uncertainty in the data rather than just showing one summary number:
+
+```{r}
+ggplot(data = diamonds) +
+  stat_summary(
+    mapping = aes(x = cut, y = depth),
+    fun.min = min,
+    fun.max = max,
+    fun = median
+  )
+```
+
+## 2.23 Aesthetic adjustments
+
+`colour` only affects the bar outlines:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, colour = cut))
+```
+
+`fill` colours the whole bar in, much more visually obvious than `colour` for bar charts:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = cut))
+```
+
+Filling by a *different* variable (`clarity`, not `cut`) automatically stacks the bars by clarity within each cut category, this stacking happens automatically via the `position` argument behind the scenes:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = clarity))
+```
+
+`position = "identity"` places each bar exactly where it falls without stacking, this gets messy for bar charts (too much overlap) but I can reduce `alpha` to see through the overlapping bars:
+
+```{r}
+ggplot(data = diamonds, mapping = aes(x = cut, fill = clarity)) +
+  geom_bar(alpha = 1 / 5, position = "identity")
+```
+
+Alternative approach to `position = "identity"`: colour just the outlines with no fill, which also avoids the overlap problem:
+
+```{r}
+ggplot(data = diamonds, mapping = aes(x = cut, colour = clarity)) +
+  geom_bar(fill = NA, position = "identity")
+```
+
+`position = "fill"` works like stacking, but rescales every bar to the same height, good for comparing *proportions* of clarity within each cut, rather than raw counts:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = clarity), position = "fill")
+```
+
+`position = "dodge"` places the bars for each clarity level side-by-side instead of stacking them, easier to compare exact counts between groups:
+
+```{r}
+ggplot(data = diamonds) +
+  geom_bar(mapping = aes(x = cut, fill = clarity), position = "dodge")
+```
+
+`position = "jitter"` adds a small amount of random noise to each point so overlapping points become visible, this only really makes sense for scatterplots (like this one), not bar charts, since it's about avoiding overplotting of individual points:
+
+```{r}
+ggplot(data = mpg) +
+  geom_point(mapping = aes(x = displ, y = hwy), position = "jitter")
+```
+
+## Workshop 2 wrap-up
+
+Key takeaways from this workshop:
+
+-   Every ggplot follows the same basic template: `ggplot(data) + geom_function(aes(mappings))`.
+-   Aesthetics (`aes()`) map variables in the data to visual properties (colour, size, shape, alpha) — this is different from setting a property manually outside `aes()`.
+-   Mappings and data can be set globally (in `ggplot()`) or locally (inside a specific geom layer) — global avoids repetition, local allows different layers to show different things.
+-   Every geom has a default *stat* (statistical transformation) that calculates what actually gets plotted (e.g. `geom_bar()` defaults to counting rows) — these defaults can be overridden.
+-   Facets (`facet_wrap()`, `facet_grid()`) split one plot into multiple panels by a categorical variable, useful for comparing subsets.
+-   The `position` argument controls how overlapping objects are arranged (`identity`, `stack`, `fill`, `dodge`, `jitter`).
